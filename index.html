@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ORIGINAL HANGAR DECK / V19 EVOLUTION</title>
+<style>
+  :root {
+    --theme-color: #00f0ff;
+    --theme-rgb: 0, 240, 255;
+    --bg-dark: #050a12;
+    --panel-bg: rgba(8, 16, 28, 0.94);
+    --deck-w: 75mm;
+    --deck-h: 35mm;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg-dark);
+    color: #e2f1ff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    overflow: hidden;
+  }
+
+  .app-container {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle at 40% 50%, rgba(var(--theme-rgb), 0.14) 0%, #050a12 72%);
+    transition: background 0.25s ease;
+    position: relative;
+  }
+
+  /* 注意（WARNING）時のみ画面全体に赤色警戒オーバーレイを適用（選択カラー自体は保持） */
+  .app-container.warning-active {
+    background: radial-gradient(circle at 50% 50%, rgba(255, 36, 36, 0.34) 0%, rgba(42, 4, 8, 0.88) 65%, #090306 100%);
+  }
+
+  .warning-screen-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 20;
+    opacity: 0;
+    background: radial-gradient(circle at center, transparent 42%, rgba(255, 28, 28, 0.34) 100%);
+    box-shadow: inset 0 0 64px rgba(255, 24, 24, 0.65);
+    transition: opacity 0.2s ease;
+  }
+
+  .app-container.warning-active .warning-screen-overlay {
+    animation: screenRedAlert 0.75s ease-in-out infinite alternate;
+  }
+
+  @keyframes screenRedAlert {
+    0% {
+      opacity: 0.38;
+      box-shadow: inset 0 0 40px rgba(255, 32, 32, 0.45);
+    }
+    100% {
+      opacity: 1;
+      box-shadow: inset 0 0 85px rgba(255, 24, 24, 0.85);
+    }
+  }
+
+  /* メインデッキエリア（メニューバー以外の背景に星空を表示） */
+  .stage-area {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 8px 12px;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, rgba(16, 32, 58, 0.55) 0%, rgba(4, 8, 16, 0.92) 100%);
+  }
+
+  /* ゆっくり流れる星空キャンバス（デッキとメニューバー以外の背景） */
+  #starfieldCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .stage-header {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    font-weight: 700;
+    color: var(--theme-color);
+    text-shadow: 0 0 8px rgba(var(--theme-rgb), 0.7);
+    z-index: 5;
+    gap: 8px;
+  }
+
+  .header-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .bgm-pill-btn {
+    padding: 2px 7px;
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    border-radius: 3px;
+    background: rgba(var(--theme-rgb), 0.16);
+    border: 1px solid rgba(var(--theme-rgb), 0.55);
+    color: #e8f7ff;
+    cursor: pointer;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #22ff88;
+    box-shadow: 0 0 8px #22ff88;
+  }
+
+  /* 中央デッキステージ */
+  .deck-viewport {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: 900px;
+    z-index: 3;
+  }
+
+  #fxCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  .hangar-frame {
+    position: relative;
+    width: var(--deck-w);
+    height: var(--deck-h);
+    max-width: 94%;
+    max-height: 76%;
+    border: 2px solid var(--theme-color);
+    border-radius: 6px;
+    background:
+      linear-gradient(90deg, rgba(var(--theme-rgb), 0.12) 1px, transparent 1px) 0 0 / 16px 16px,
+      linear-gradient(0deg, rgba(var(--theme-rgb), 0.12) 1px, transparent 1px) 0 0 / 16px 16px,
+      radial-gradient(ellipse at center, rgba(var(--theme-rgb), 0.18), rgba(4, 10, 20, 0.92));
+    box-shadow:
+      0 0 22px rgba(var(--theme-rgb), 0.45),
+      inset 0 0 24px rgba(var(--theme-rgb), 0.25);
+    transition: width 0.35s ease, height 0.35s ease, border-color 0.25s ease, box-shadow 0.25s ease, filter 0.25s ease, background 0.25s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 4;
+  }
+
+  .hangar-frame::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border: 1px dashed rgba(var(--theme-rgb), 0.55);
+    border-radius: 4px;
+    pointer-events: none;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .catapult-rails {
+    position: absolute;
+    inset: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .rail {
+    width: 14%;
+    height: 100%;
+    border-left: 2px solid rgba(var(--theme-rgb), 0.65);
+    border-right: 2px solid rgba(var(--theme-rgb), 0.65);
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(var(--theme-rgb), 0.18) 0px,
+      rgba(var(--theme-rgb), 0.18) 4px,
+      transparent 4px,
+      transparent 10px
+    );
+    transition: all 0.25s ease;
+  }
+
+  /* 注意（WARNING）時：デッキも赤く発光 */
+  .app-container.warning-active .hangar-frame {
+    border-color: #ff3b3b;
+    background:
+      linear-gradient(90deg, rgba(255, 59, 59, 0.18) 1px, transparent 1px) 0 0 / 16px 16px,
+      linear-gradient(0deg, rgba(255, 59, 59, 0.18) 1px, transparent 1px) 0 0 / 16px 16px,
+      radial-gradient(ellipse at center, rgba(255, 45, 45, 0.34), rgba(28, 6, 10, 0.94));
+    animation: warnDeckGlow 0.65s ease-in-out infinite alternate;
+  }
+
+  .app-container.warning-active .hangar-frame::before {
+    border-color: rgba(255, 90, 90, 0.85);
+    box-shadow: 0 0 14px rgba(255, 59, 59, 0.65), inset 0 0 12px rgba(255, 40, 40, 0.45);
+  }
+
+  .app-container.warning-active .rail {
+    border-left-color: rgba(255, 80, 80, 0.9);
+    border-right-color: rgba(255, 80, 80, 0.9);
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(255, 59, 59, 0.36) 0px,
+      rgba(255, 59, 59, 0.36) 4px,
+      transparent 4px,
+      transparent 10px
+    );
+  }
+
+  @keyframes warnDeckGlow {
+    0% {
+      box-shadow:
+        0 0 20px rgba(255, 59, 59, 0.65),
+        0 0 38px rgba(255, 30, 30, 0.45),
+        inset 0 0 22px rgba(255, 40, 40, 0.35);
+    }
+    100% {
+      box-shadow:
+        0 0 34px rgba(255, 75, 75, 0.95),
+        0 0 64px rgba(255, 35, 35, 0.75),
+        inset 0 0 38px rgba(255, 50, 50, 0.6);
+    }
+  }
+
+  /* 出撃時：選択したテーマカラーのままデッキが強く発光 */
+  .app-container.launch-active .hangar-frame {
+    border-color: #ffffff;
+    box-shadow:
+      0 0 28px var(--theme-color),
+      0 0 58px rgba(var(--theme-rgb), 0.9),
+      inset 0 0 38px rgba(var(--theme-rgb), 0.65);
+    animation: launchDeckGlow 0.55s ease-in-out infinite alternate;
+  }
+
+  .app-container.launch-active .hangar-frame::before {
+    border-color: #ffffff;
+    box-shadow: 0 0 16px rgba(var(--theme-rgb), 0.9), inset 0 0 14px rgba(var(--theme-rgb), 0.55);
+  }
+
+  .app-container.launch-active .rail {
+    border-left-color: #ffffff;
+    border-right-color: #ffffff;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(var(--theme-rgb), 0.55) 0px,
+      rgba(255, 255, 255, 0.35) 4px,
+      transparent 4px,
+      transparent 10px
+    );
+    box-shadow: 0 0 14px rgba(var(--theme-rgb), 0.85);
+  }
+
+  @keyframes launchDeckGlow {
+    0% {
+      box-shadow:
+        0 0 22px var(--theme-color),
+        0 0 44px rgba(var(--theme-rgb), 0.75),
+        inset 0 0 26px rgba(var(--theme-rgb), 0.45);
+    }
+    100% {
+      box-shadow:
+        0 0 36px #ffffff,
+        0 0 74px rgba(var(--theme-rgb), 1),
+        inset 0 0 46px rgba(var(--theme-rgb), 0.85);
+    }
+  }
+
+  .deck-center-label {
+    text-align: center;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  .deck-code {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    color: #ffffff;
+    text-shadow: 0 0 10px var(--theme-color);
+  }
+
+  .deck-sub {
+    font-size: 9px;
+    letter-spacing: 0.16em;
+    color: var(--theme-color);
+    margin-top: 2px;
+  }
+
+  .vernier-nozzle {
+    position: absolute;
+    bottom: -4px;
+    width: 14px;
+    height: 8px;
+    border-radius: 2px;
+    background: #1a2636;
+    border: 1px solid var(--theme-color);
+    box-shadow: 0 0 8px rgba(var(--theme-rgb), 0.6);
+  }
+  .vernier-nozzle.left { left: 22%; }
+  .vernier-nozzle.right { right: 22%; }
+
+  /* 下部テロップ */
+  .telemetry-bar {
+    position: relative;
+    z-index: 5;
+    background: rgba(4, 12, 22, 0.85);
+    border: 1px solid rgba(var(--theme-rgb), 0.45);
+    border-radius: 4px;
+    padding: 5px 10px;
+    font-size: 11px;
+    color: #dff6ff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
+  }
+
+  /* コントロールパネル（メニューバー：星空は表示しないソリッドパネル） */
+  .control-panel {
+    background: var(--panel-bg);
+    border-top: 1px solid rgba(var(--theme-rgb), 0.45);
+    padding: 6px;
+    overflow-y: auto;
+    max-height: 44%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 10;
+  }
+
+  /* 横画面時は右側2.5cm幅スリム配置 */
+  @media (orientation: landscape) {
+    .app-container {
+      flex-direction: row;
+    }
+    .control-panel {
+      width: 2.5cm;
+      min-width: 2.5cm;
+      max-width: 2.5cm;
+      max-height: 100%;
+      height: 100%;
+      border-top: none;
+      border-left: 1px solid rgba(var(--theme-rgb), 0.5);
+      padding: 4px 3px;
+      gap: 4px;
+    }
+  }
+
+  .sec-box {
+    border: 1px solid rgba(var(--theme-rgb), 0.3);
+    border-radius: 4px;
+    padding: 4px;
+    background: rgba(10, 22, 38, 0.65);
+  }
+
+  .sec-title {
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--theme-color);
+    margin-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .btn-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  @media (orientation: portrait) {
+    .btn-grid-portrait {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .btn-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+    }
+  }
+
+  button {
+    appearance: none;
+    border: 1px solid rgba(var(--theme-rgb), 0.45);
+    background: rgba(12, 28, 48, 0.85);
+    color: #e8f7ff;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 5px 3px;
+    border-radius: 3px;
+    cursor: pointer;
+    line-height: 1.15;
+    text-align: center;
+    transition: all 0.15s ease;
+  }
+
+  button:active {
+    transform: scale(0.96);
+  }
+
+  button.active {
+    background: rgba(var(--theme-rgb), 0.25);
+    border-color: var(--theme-color);
+    color: #ffffff;
+    box-shadow: 0 0 8px rgba(var(--theme-rgb), 0.55);
+  }
+
+  .color-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+  }
+
+  .swatch-btn {
+    height: 18px;
+    padding: 0;
+    border-radius: 3px;
+    border: 1px solid rgba(255,255,255,0.35);
+  }
+  .swatch-btn.active {
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 8px #ffffff;
+  }
+
+  input[type="text"] {
+    width: 100%;
+    background: rgba(4, 12, 22, 0.9);
+    border: 1px solid rgba(var(--theme-rgb), 0.45);
+    border-radius: 3px;
+    color: #ffffff;
+    font-size: 9px;
+    padding: 4px 3px;
+    margin-bottom: 3px;
+  }
+  input[type="text"]::placeholder {
+    color: rgba(200, 230, 255, 0.45);
+  }
+</style>
+</head>
+<body>
+<div class="warning-screen-overlay" id="warningOverlay"></div>
+<div class="app-container" id="appRoot">
+  <!-- 左・中央ステージ（星空背景エリア） -->
+  <div class="stage-area" id="stageArea">
+    <canvas id="starfieldCanvas"></canvas>
+
+    <div class="stage-header">
+      <span>ORIGINAL HANGAR DECK / V19 EVOLUTION</span>
+      <span class="header-right">
+        <button id="btnBgmToggle" class="bgm-pill-btn active" type="button" onclick="toggleSpaceBgm()">BGM: SPACE</button>
+        <span class="status-pill"><span class="status-dot"></span><span id="clockText">ONLINE</span></span>
+      </span>
+    </div>
+
+    <div class="deck-viewport" id="deckViewport">
+      <canvas id="fxCanvas"></canvas>
+      <div class="hangar-frame" id="hangarFrame">
+        <div class="catapult-rails">
+          <div class="rail"></div>
+          <div class="rail"></div>
+        </div>
+        <div class="deck-center-label">
+          <div class="deck-code" id="deckCode">ARTIFACT-07</div>
+          <div class="deck-sub" id="deckSub">MICRO BAY / 75×35mm</div>
+        </div>
+        <div class="vernier-nozzle left"></div>
+        <div class="vernier-nozzle right"></div>
+      </div>
+    </div>
+
+    <div class="telemetry-bar" id="telemetryText">▶ 格納庫システム起動。画面タップで宇宙空間BGM即応起動。</div>
+  </div>
+
+  <!-- コントロールパネル（メニューバー） -->
+  <aside class="control-panel">
+    <!-- 01 FLIGHT MODE -->
+    <div class="sec-box">
+      <div class="sec-title"><span>01 MODE</span></div>
+      <div class="btn-stack btn-grid-portrait">
+        <button id="btnStandby" class="active" onclick="setMode('standby')">待機<br>STANDBY</button>
+        <button id="btnWarning" onclick="setMode('warning')">注意<br>WARNING</button>
+        <button id="btnLaunch" onclick="setMode('launch')">出撃<br>LAUNCH</button>
+      </div>
+    </div>
+
+    <!-- 02 DECK BAY -->
+    <div class="sec-box">
+      <div class="sec-title"><span>02 DECK</span></div>
+      <div class="btn-stack btn-grid-2">
+        <button id="btnDeckMicro" class="active" onclick="setDeck('micro')">ARTIFACT-07<br>(小型標準)</button>
+        <button id="btnDeckHG" onclick="setDeck('hg')">HEAVY HG-12<br>(12×5cm)</button>
+      </div>
+    </div>
+
+    <!-- 03 LIGHT COLOR -->
+    <div class="sec-box">
+      <div class="sec-title"><span>03 LIGHT</span></div>
+      <div class="color-row">
+        <button class="swatch-btn active" style="background:#00f0ff" onclick="setTheme('#00f0ff','0,240,255',this)" title="CYAN"></button>
+        <button class="swatch-btn" style="background:#ff3b3b" onclick="setTheme('#ff3b3b','255,59,59',this)" title="RED"></button>
+        <button class="swatch-btn" style="background:#ffaa00" onclick="setTheme('#ffaa00','255,170,0',this)" title="AMBER"></button>
+        <button class="swatch-btn" style="background:#22ff88" onclick="setTheme('#22ff88','34,255,136',this)" title="GREEN"></button>
+        <button class="swatch-btn" style="background:#c45cff" onclick="setTheme('#c45cff','196,92,255',this)" title="PURPLE"></button>
+        <button class="swatch-btn" style="background:#e8f4ff" onclick="setTheme('#e8f4ff','232,244,255',this)" title="WHITE"></button>
+      </div>
+    </div>
+
+    <!-- 04 UNIT DATA -->
+    <div class="sec-box">
+      <div class="sec-title">
+        <span>04 UNIT</span>
+        <button id="btnVoiceCycle" style="padding:1px 4px;font-size:8px;" onclick="cycleVoice()">声:1</button>
+      </div>
+      <input type="text" id="unitCode" placeholder="機体番号 (例:RX-78-2)">
+      <input type="text" id="unitName" placeholder="機体名 (名前のみ呼称)">
+      <input type="text" id="pilotName" placeholder="パイロット名">
+      <button style="width:100%;" onclick="announceLaunch()">🚀 出撃コール</button>
+    </div>
+
+    <!-- 05 WEAPON & VERNIER FX -->
+    <div class="sec-box">
+      <div class="sec-title"><span>05 FX</span></div>
+      <div class="btn-stack btn-grid-2">
+        <button id="btnVernier" onclick="toggleVernier()">🔥 バーニア</button>
+        <button onclick="fireGatling()">🔫 ガトリング</button>
+        <button onclick="fireBeam()">⚡ ビーム砲</button>
+        <button onclick="igniteSaber()">🗡️ サーベル</button>
+        <button onclick="slashSaber()">⚔️ 斬撃</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+// 時計表示
+setInterval(() => {
+  const d = new Date();
+  document.getElementById('clockText').textContent = d.toTimeString().slice(0, 8);
+}, 1000);
+
+// テーマカラー切替（選んだカラーを常に保持）
+function setTheme(hex, rgb, el) {
+  document.documentElement.style.setProperty('--theme-color', hex);
+  document.documentElement.style.setProperty('--theme-rgb', rgb);
+  document.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('active'));
+  if (el) el.classList.add('active');
+}
+
+// デッキサイズ切替 (HGは120mm x 50mm)
+function setDeck(type) {
+  const code = document.getElementById('deckCode');
+  const sub = document.getElementById('deckSub');
+  document.getElementById('btnDeckMicro').classList.toggle('active', type === 'micro');
+  document.getElementById('btnDeckHG').classList.toggle('active', type === 'hg');
+
+  if (type === 'hg') {
+    document.documentElement.style.setProperty('--deck-w', '120mm');
+    document.documentElement.style.setProperty('--deck-h', '50mm');
+    code.textContent = 'HEAVY HG-12';
+    sub.textContent = 'HEAVY CATAPULT / 120×50mm';
+    setTelemetry('▶ デッキ規格を「HEAVY HG-12（12×5cm）」へ拡張しました。');
+  } else {
+    document.documentElement.style.setProperty('--deck-w', '75mm');
+    document.documentElement.style.setProperty('--deck-h', '35mm');
+    code.textContent = 'ARTIFACT-07';
+    sub.textContent = 'MICRO BAY / 75×35mm';
+    setTelemetry('▶ デッキ規格を「ARTIFACT-07（小型標準）」へ切り替えました。');
+  }
+}
+
+function setTelemetry(msg) {
+  document.getElementById('telemetryText').textContent = msg;
+}
+
+// 星空背景アニメーション（デッキとメニューバー以外の背景をゆっくり移動）
+const starCanvas = document.getElementById('starfieldCanvas');
+const starCtx = starCanvas.getContext('2d');
+const stageAreaEl = document.getElementById('stageArea');
+const hangarFrameEl = document.getElementById('hangarFrame');
+let stars = [];
+
+function resizeStarfield() {
+  starCanvas.width = stageAreaEl.clientWidth;
+  starCanvas.height = stageAreaEl.clientHeight;
+  if (!stars.length) {
+    const count = 95;
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random() * starCanvas.width,
+        y: Math.random() * starCanvas.height,
+        vx: -(0.14 + Math.random() * 0.28),
+        vy: 0.05 + Math.random() * 0.14,
+        r: 0.7 + Math.random() * 1.6,
+        alpha: 0.35 + Math.random() * 0.65,
+        twinkleSpeed: 0.01 + Math.random() * 0.025,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+}
+window.addEventListener('resize', resizeStarfield);
+resizeStarfield();
+
+function drawStarfield() {
+  starCtx.clearRect(0, 0, starCanvas.width, starCanvas.height);
+
+  // デッキ領域を除外して背景星空のみ描画
+  const stageRect = stageAreaEl.getBoundingClientRect();
+  const deckRect = hangarFrameEl.getBoundingClientRect();
+  const deckLeft = deckRect.left - stageRect.left;
+  const deckTop = deckRect.top - stageRect.top;
+  const deckRight = deckRect.right - stageRect.left;
+  const deckBottom = deckRect.bottom - stageRect.top;
+
+  for (let i = 0; i < stars.length; i++) {
+    const s = stars[i];
+    s.x += s.vx;
+    s.y += s.vy;
+    s.phase += s.twinkleSpeed;
+
+    if (s.x < -4) s.x = starCanvas.width + 4;
+    if (s.x > starCanvas.width + 4) s.x = -4;
+    if (s.y > starCanvas.height + 4) s.y = -4;
+
+    if (s.x >= deckLeft && s.x <= deckRight && s.y >= deckTop && s.y <= deckBottom) {
+      continue;
+    }
+
+    const flicker = 0.72 + 0.28 * Math.sin(s.phase);
+    starCtx.fillStyle = `rgba(225, 242, 255, ${(s.alpha * flicker).toFixed(3)})`;
+    starCtx.beginPath();
+    starCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    starCtx.fill();
+  }
+  requestAnimationFrame(drawStarfield);
+}
+drawStarfield();
+
+// Web Audio API 重厚サウンドエンジン＆即応・大きめ宇宙空間BGM
+let audioCtx = null;
+let bgmMasterGain = null;
+let bgmStarted = false;
+let bgmMuted = false;
+let bgmPulseTimer = null;
+const BGM_VOLUME = 0.34;
+
+function ensureSpaceBgmRunning() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC();
+  }
+  if (!bgmStarted) {
+    startSpaceBgm();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  if (bgmMasterGain && !bgmMuted) {
+    bgmMasterGain.gain.setTargetAtTime(BGM_VOLUME, audioCtx.currentTime, 0.015);
+  }
+  return audioCtx;
+}
+
+function getAudio() {
+  return ensureSpaceBgmRunning();
+}
+
+function startSpaceBgm() {
+  if (!audioCtx || bgmStarted) return;
+  bgmStarted = true;
+
+  const now = audioCtx.currentTime;
+  bgmMasterGain = audioCtx.createGain();
+  bgmMasterGain.gain.setValueAtTime(bgmMuted ? 0.0001 : BGM_VOLUME, now);
+  bgmMasterGain.connect(audioCtx.destination);
+
+  // 深宇宙ドローン（55Hz + 82.41Hz + 110Hz）
+  const freqs = [55, 82.41, 110];
+  const lpFilter = audioCtx.createBiquadFilter();
+  lpFilter.type = 'lowpass';
+  lpFilter.frequency.setValueAtTime(320, now);
+  lpFilter.Q.setValueAtTime(1.8, now);
+
+  // ゆっくり揺れるフィルターLFO
+  const lfo = audioCtx.createOscillator();
+  const lfoGain = audioCtx.createGain();
+  lfo.type = 'sine';
+  lfo.frequency.setValueAtTime(0.09, now);
+  lfoGain.gain.setValueAtTime(160, now);
+  lfo.connect(lfoGain);
+  lfoGain.connect(lpFilter.frequency);
+  lfo.start(now);
+
+  freqs.forEach((f, idx) => {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = idx === 0 ? 'sine' : 'triangle';
+    osc.frequency.setValueAtTime(f, now);
+    g.gain.setValueAtTime(idx === 0 ? 0.52 : 0.24, now);
+    osc.connect(g);
+    g.connect(lpFilter);
+    osc.start(now);
+  });
+
+  lpFilter.connect(bgmMasterGain);
+
+  // 宇宙空間の遠距離パルス音
+  bgmPulseTimer = setInterval(() => {
+    if (!audioCtx || bgmMuted || audioCtx.state !== 'running') return;
+    if (Math.random() < 0.75) {
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      const base = 680 + Math.random() * 540;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(base, t);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.25, t + 0.16);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.06, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      osc.connect(g);
+      g.connect(bgmMasterGain);
+      osc.start(t);
+      osc.stop(t + 0.38);
+    }
+  }, 3200);
+}
+
+function toggleSpaceBgm() {
+  ensureSpaceBgmRunning();
+  bgmMuted = !bgmMuted;
+  if (bgmMasterGain && audioCtx) {
+    bgmMasterGain.gain.setTargetAtTime(bgmMuted ? 0.0001 : BGM_VOLUME, audioCtx.currentTime, 0.02);
+  }
+  const btn = document.getElementById('btnBgmToggle');
+  if (btn) {
+    btn.textContent = bgmMuted ? 'BGM: MUTE' : 'BGM: SPACE';
+    btn.classList.toggle('active', !bgmMuted);
+  }
+}
+
+// タッチ・クリック・キー操作の瞬間に即座にBGMを起動
+['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach(ev => {
+  window.addEventListener(ev, () => {
+    ensureSpaceBgmRunning();
+  }, { capture: true, passive: true });
+});
+
+// 音声合成（自然な女性ボイス優先）
+let jaVoices = [];
+let voiceIdx = 0;
+
+function loadVoices() {
+  if (!('speechSynthesis' in window)) return;
+  const all = window.speechSynthesis.getVoices();
+  const ja = all.filter(v => v.lang && v.lang.toLowerCase().includes('ja'));
+  const preferred = ['kyoko', 'nanami', 'haruka', 'sayaka', 'google', 'siri', 'female'];
+  ja.sort((a, b) => {
+    const an = a.name.toLowerCase();
+    const bn = b.name.toLowerCase();
+    const ai = preferred.findIndex(k => an.includes(k));
+    const bi = preferred.findIndex(k => bn.includes(k));
+    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+  });
+  jaVoices = ja.length ? ja : all;
+  updateVoiceLabel();
+}
+
+if ('speechSynthesis' in window) {
+  loadVoices();
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+
+function updateVoiceLabel() {
+  const btn = document.getElementById('btnVoiceCycle');
+  if (btn) btn.textContent = `声:${jaVoices.length ? (voiceIdx % jaVoices.length) + 1 : 1}`;
+}
+
+function cycleVoice() {
+  getAudio();
+  if (!jaVoices.length) loadVoices();
+  voiceIdx++;
+  updateVoiceLabel();
+  speakLine('音声システムを切り替えました。感度良好です。');
+}
+
+function speakLine(text) {
+  setTelemetry('▶ ' + text.replace(/\n/g, ' '));
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const uttr = new SpeechSynthesisUtterance(text);
+  uttr.lang = 'ja-JP';
+  if (jaVoices.length) {
+    uttr.voice = jaVoices[voiceIdx % jaVoices.length];
+  }
+  uttr.rate = 0.98;
+  uttr.pitch = 1.08;
+  window.speechSynthesis.speak(uttr);
+}
+
+// モード切替（注意時は赤色演出、待機・出撃時は選択したカラーのまま、バーニアは出撃時のみ一定時間噴射）
+function setMode(mode) {
+  getAudio();
+  ['btnStandby', 'btnWarning', 'btnLaunch'].forEach(id => document.getElementById(id).classList.remove('active'));
+  const root = document.getElementById('appRoot');
+  root.classList.remove('warning-active');
+  root.classList.remove('launch-active');
+
+  if (mode === 'standby') {
+    stopVernierBurst();
+    document.getElementById('btnStandby').classList.add('active');
+    const lon = (Math.random() * 180).toFixed(1);
+    const lat = (Math.random() * 60).toFixed(1);
+    const dir = Math.random() > 0.5 ? '東経' : '西経';
+    const enemies = Math.floor(Math.random() * 14) + 2;
+    const msg = `現在宙域、${dir}${lon}度、北緯${lat}度。レーダーに熱源反応、敵機およそ${enemies}機を確認。推進剤およびカタパルト圧力、準備確認オールグリーンです。`;
+    speakLine(msg);
+  } else if (mode === 'warning') {
+    stopVernierBurst();
+    document.getElementById('btnWarning').classList.add('active');
+    root.classList.add('warning-active');
+    const msg = '警告。メインリアクター出力準備中。高エネルギー充填を開始します。整備スタッフは直ちに機体から離れてください。';
+    speakLine(msg);
+  } else if (mode === 'launch') {
+    document.getElementById('btnLaunch').classList.add('active');
+    root.classList.add('launch-active');
+    announceLaunch(true);
+  }
+}
+
+// 出撃時のみ機体番号・機体名（名前のみ）・パイロット名を呼称し、バーニアを一定時間噴射
+function announceLaunch(fromModeSwitch = false) {
+  getAudio();
+  const root = document.getElementById('appRoot');
+  root.classList.remove('warning-active');
+  root.classList.add('launch-active');
+  if (!fromModeSwitch) {
+    ['btnStandby', 'btnWarning', 'btnLaunch'].forEach(id => document.getElementById(id).classList.remove('active'));
+    document.getElementById('btnLaunch').classList.add('active');
+  }
+
+  const code = document.getElementById('unitCode').value.trim();
+  const name = document.getElementById('unitName').value.trim();
+  const pilot = document.getElementById('pilotName').value.trim();
+
+  let parts = ['カタパルトロック解除。'];
+  if (code) parts.push(`${code}、`);
+  if (name) parts.push(`${name}、`);
+  if (pilot) parts.push(`${pilot}、`);
+  parts.push('発進どうぞ！');
+
+  triggerLaunchVernierBurst(2400);
+  speakLine(parts.join(' '));
+}
+
+function createNoiseBuffer(ctx, duration) {
+  const len = ctx.sampleRate * duration;
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  return buf;
+}
+
+// ガトリングガン（モーター回転＋重低音11連射）
+function fireGatling() {
+  const ctx = getAudio();
+  const now = ctx.currentTime;
+  setTelemetry('▶ ガトリングガン掃射！');
+
+  const motor = ctx.createOscillator();
+  const mGain = ctx.createGain();
+  motor.type = 'sawtooth';
+  motor.frequency.setValueAtTime(60, now);
+  motor.frequency.exponentialRampToValueAtTime(220, now + 0.18);
+  motor.frequency.exponentialRampToValueAtTime(55, now + 1.15);
+  mGain.gain.setValueAtTime(0.18, now);
+  mGain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+  motor.connect(mGain).connect(ctx.destination);
+  motor.start(now);
+  motor.stop(now + 1.15);
+
+  const noiseBuf = createNoiseBuffer(ctx, 0.08);
+  for (let i = 0; i < 11; i++) {
+    const t = now + 0.12 + i * 0.075;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(165, t);
+    osc.frequency.exponentialRampToValueAtTime(34, t + 0.065);
+    g.gain.setValueAtTime(0.55, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+    osc.connect(g).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.075);
+
+    const n = ctx.createBufferSource();
+    n.buffer = noiseBuf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1100;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.45, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+    n.connect(filter).connect(ng).connect(ctx.destination);
+    n.start(t);
+  }
+}
+
+// ビーム砲（エネルギー収束＋重低音ショックウェーブ＋荷電残響）
+function fireBeam() {
+  const ctx = getAudio();
+  const now = ctx.currentTime;
+  setTelemetry('▶ 高出力ビームキャノン発射！');
+
+  const chg = ctx.createOscillator();
+  const cg = ctx.createGain();
+  chg.type = 'sine';
+  chg.frequency.setValueAtTime(220, now);
+  chg.frequency.exponentialRampToValueAtTime(1400, now + 0.28);
+  cg.gain.setValueAtTime(0.05, now);
+  cg.gain.linearRampToValueAtTime(0.35, now + 0.28);
+  cg.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+  chg.connect(cg).connect(ctx.destination);
+  chg.start(now);
+  chg.stop(now + 0.33);
+
+  const t0 = now + 0.28;
+  const sub = ctx.createOscillator();
+  const sg = ctx.createGain();
+  sub.type = 'sawtooth';
+  sub.frequency.setValueAtTime(320, t0);
+  sub.frequency.exponentialRampToValueAtTime(28, t0 + 0.95);
+  sg.gain.setValueAtTime(0.65, t0);
+  sg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.98);
+  sub.connect(sg).connect(ctx.destination);
+  sub.start(t0);
+  sub.stop(t0 + 1.0);
+
+  const n = ctx.createBufferSource();
+  n.buffer = createNoiseBuffer(ctx, 0.9);
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(3200, t0);
+  f.frequency.exponentialRampToValueAtTime(180, t0 + 0.9);
+  const ng = ctx.createGain();
+  ng.gain.setValueAtTime(0.5, t0);
+  ng.gain.exponentialRampToValueAtTime(0.001, t0 + 0.9);
+  n.connect(f).connect(ng).connect(ctx.destination);
+  n.start(t0);
+}
+
+// ビームサーベル起動＆アイドリングハム音
+let saberHum = null;
+function igniteSaber() {
+  const ctx = getAudio();
+  const now = ctx.currentTime;
+
+  if (saberHum) {
+    saberHum.stop();
+    saberHum = null;
+    setTelemetry('▶ ビームサーベル出力停止。');
+    return;
+  }
+
+  setTelemetry('▶ ビームサーベル起動！高圧プラズマ展開。');
+
+  const ign = ctx.createOscillator();
+  const ig = ctx.createGain();
+  ign.type = 'sawtooth';
+  ign.frequency.setValueAtTime(90, now);
+  ign.frequency.exponentialRampToValueAtTime(520, now + 0.14);
+  ign.frequency.exponentialRampToValueAtTime(110, now + 0.35);
+  ig.gain.setValueAtTime(0.55, now);
+  ig.gain.exponentialRampToValueAtTime(0.01, now + 0.38);
+  ign.connect(ig).connect(ctx.destination);
+  ign.start(now);
+  ign.stop(now + 0.4);
+
+  const spark = ctx.createBufferSource();
+  spark.buffer = createNoiseBuffer(ctx, 0.25);
+  const sf = ctx.createBiquadFilter();
+  sf.type = 'highpass';
+  sf.frequency.value = 1800;
+  const sg = ctx.createGain();
+  sg.gain.setValueAtTime(0.45, now);
+  sg.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+  spark.connect(sf).connect(sg).connect(ctx.destination);
+  spark.start(now);
+
+  const hum1 = ctx.createOscillator();
+  const hum2 = ctx.createOscillator();
+  const hg = ctx.createGain();
+  hum1.type = 'sawtooth';
+  hum2.type = 'triangle';
+  hum1.frequency.value = 72;
+  hum2.frequency.value = 74.5;
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 260;
+  hg.gain.setValueAtTime(0.01, now);
+  hg.gain.linearRampToValueAtTime(0.28, now + 0.25);
+  hum1.connect(lp);
+  hum2.connect(lp);
+  lp.connect(hg).connect(ctx.destination);
+  hum1.start(now);
+  hum2.start(now);
+
+  saberHum = {
+    stop() {
+      try { hum1.stop(); hum2.stop(); } catch(e) {}
+    }
+  };
+}
+
+// ビームサーベル斬撃（ドップラー効果）
+function slashSaber() {
+  const ctx = getAudio();
+  const now = ctx.currentTime;
+  setTelemetry('▶ ビームサーベル斬撃！');
+
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(95, now);
+  osc.frequency.exponentialRampToValueAtTime(340, now + 0.12);
+  osc.frequency.exponentialRampToValueAtTime(65, now + 0.36);
+
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(400, now);
+  lp.frequency.exponentialRampToValueAtTime(1800, now + 0.12);
+  lp.frequency.exponentialRampToValueAtTime(220, now + 0.36);
+
+  g.gain.setValueAtTime(0.15, now);
+  g.gain.linearRampToValueAtTime(0.6, now + 0.12);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+  osc.connect(lp).connect(g).connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.4);
+}
+
+// バーニア炎＆スモークパーティクル演出
+const canvas = document.getElementById('fxCanvas');
+const c2d = canvas.getContext('2d');
+let particles = [];
+let vernierOn = false;
+let vernierTimer = null;
+
+function resizeCanvas() {
+  const vp = document.getElementById('deckViewport');
+  canvas.width = vp.clientWidth;
+  canvas.height = vp.clientHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function stopVernierBurst() {
+  if (vernierTimer) {
+    clearTimeout(vernierTimer);
+    vernierTimer = null;
+  }
+  vernierOn = false;
+  particles = [];
+  c2d.clearRect(0, 0, canvas.width, canvas.height);
+  document.getElementById('btnVernier').classList.remove('active');
+}
+
+function triggerLaunchVernierBurst(durationMs = 2400) {
+  stopVernierBurst();
+  vernierOn = true;
+  document.getElementById('btnVernier').classList.add('active');
+  vernierTimer = setTimeout(() => {
+    vernierOn = false;
+    document.getElementById('btnVernier').classList.remove('active');
+  }, durationMs);
+}
+
+function toggleVernier(forceState) {
+  getAudio();
+  if (typeof forceState === 'boolean') {
+    if (forceState) {
+      triggerLaunchVernierBurst(2400);
+    } else {
+      stopVernierBurst();
+    }
+    return;
+  }
+  if (vernierOn) {
+    stopVernierBurst();
+    setTelemetry('▶ バーニア噴射停止。');
+  } else {
+    triggerLaunchVernierBurst(2400);
+    setTelemetry('▶ バーニア点火！スラスター噴射中。');
+  }
+}
+
+function spawnVernierParticles() {
+  const frame = hangarFrameEl.getBoundingClientRect();
+  const vp = document.getElementById('deckViewport').getBoundingClientRect();
+  const nozzles = [
+    { x: frame.left - vp.left + frame.width * 0.24, y: frame.bottom - vp.top - 2 },
+    { x: frame.left - vp.left + frame.width * 0.76, y: frame.bottom - vp.top - 2 }
+  ];
+
+  nozzles.forEach(nz => {
+    for (let i = 0; i < 3; i++) {
+      particles.push({
+        type: 'flame',
+        x: nz.x + (Math.random() - 0.5) * 6,
+        y: nz.y,
+        vx: (Math.random() - 0.5) * 1.4,
+        vy: 3.2 + Math.random() * 2.8,
+        size: 5 + Math.random() * 5,
+        life: 1.0,
+        decay: 0.06 + Math.random() * 0.03
+      });
+    }
+    for (let i = 0; i < 2; i++) {
+      particles.push({
+        type: 'smoke',
+        x: nz.x + (Math.random() - 0.5) * 12,
+        y: nz.y + 8,
+        vx: (Math.random() - 0.5) * 2.4,
+        vy: 1.5 + Math.random() * 1.8,
+        size: 10 + Math.random() * 8,
+        life: 1.0,
+        decay: 0.018 + Math.random() * 0.012
+      });
+    }
+  });
+}
+
+function animLoop() {
+  c2d.clearRect(0, 0, canvas.width, canvas.height);
+  if (vernierOn) spawnVernierParticles();
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= p.decay;
+
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+      continue;
+    }
+
+    if (p.type === 'flame') {
+      const grad = c2d.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
+      grad.addColorStop(0, `rgba(220, 245, 255, ${p.life})`);
+      grad.addColorStop(0.45, `rgba(255, 160, 40, ${p.life * 0.85})`);
+      grad.addColorStop(1, 'rgba(255, 60, 0, 0)');
+      c2d.fillStyle = grad;
+      c2d.beginPath();
+      c2d.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      c2d.fill();
+    } else {
+      p.size += 0.45;
+      c2d.fillStyle = `rgba(210, 225, 240, ${p.life * 0.32})`;
+      c2d.beginPath();
+      c2d.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      c2d.fill();
+    }
+  }
+  requestAnimationFrame(animLoop);
+}
+animLoop();
+</script>
+</body>
+</html>
