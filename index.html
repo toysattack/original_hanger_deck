@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ORIGINAL HANGAR DECK / V27 VOICE LAUNCH</title>
+<title>ORIGINAL HANGAR DECK / V28 VOICE LAUNCH</title>
 <style>
   :root {
     --theme-color: #00f0ff;
@@ -518,7 +518,7 @@
     <canvas id="starfieldCanvas"></canvas>
 
     <div class="stage-header">
-      <span>ORIGINAL HANGAR DECK / V27 VOICE LAUNCH</span>
+      <span>ORIGINAL HANGAR DECK / V28 VOICE LAUNCH</span>
       <span class="header-right">
         <button id="btnBgmToggle" class="bgm-pill-btn active" type="button" onclick="toggleSpaceBgm()">BGM: SPACE</button>
         <span class="status-pill"><span class="status-dot"></span><span id="clockText">ONLINE</span></span>
@@ -1180,6 +1180,12 @@ function setVoiceGauge(charge) {
   document.getElementById('voiceGaugePct').textContent = pct + '%';
 }
 
+function setAudioSessionType(type) {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = type;
+  } catch (e) {}
+}
+
 function stopVoiceListening() {
   voiceListening = false;
   if (voiceRaf) cancelAnimationFrame(voiceRaf);
@@ -1190,6 +1196,8 @@ function stopVoiceListening() {
   }
   voiceAnalyser = null;
   duckBgm(false);
+  setAudioSessionType('playback');
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   document.getElementById('voiceGaugeWrap').classList.remove('active');
   document.getElementById('btnVoiceLaunch').classList.remove('listening');
 }
@@ -1219,6 +1227,7 @@ async function openVoiceMic() {
     return;
   }
   try {
+    setAudioSessionType('play-and-record');
     voiceStream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     });
@@ -1254,7 +1263,7 @@ async function openVoiceMic() {
     if (finished) return;
     finished = true;
     stopVoiceListening();
-    playConfirmCharge(executeLaunch);
+    seqTimeout(() => playConfirmCharge(executeLaunch), 420);
   };
 
   const tick = () => {
